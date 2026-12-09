@@ -323,6 +323,19 @@ function drawTree(c) {
   c.fillStyle = tg;
   roundRectPath(c, cx - trunkW / 2, trunkTop, trunkW, trunkH, trunkW * 0.35);
   c.fill();
+  // 🎇 优化场景：地面雪堆光影
+const snowGrad = c.createRadialGradient(cx, baseY, 0, cx, baseY, maxHalfW * 1.5);
+snowGrad.addColorStop(0, 'rgba(220,235,255,0.12)');
+snowGrad.addColorStop(1, 'rgba(220,235,255,0)');
+c.fillStyle = snowGrad;
+c.beginPath();
+c.ellipse(cx, baseY + trunkH * 0.5, maxHalfW * 1.6, maxHalfW * 0.3, 0, 0, Math.PI * 2);
+c.fill();
+
+c.fillStyle = 'rgba(255,255,255,0.05)'; // 柔和的雪地边缘
+c.beginPath();
+c.ellipse(cx, baseY + trunkH * 0.5, maxHalfW * 1.4, maxHalfW * 0.2, 0, 0, Math.PI * 2);
+c.fill();
 
   const L = currentLayers;
   for (let i = L - 1; i >= 0; i--) {
@@ -515,6 +528,7 @@ function drawOrnaments(now) {
     const pal = BALL_COLORS[(o.color | 0) % BALL_COLORS.length];
     const c1 = pal[0], c2 = pal[1];
 
+    // 光晕
     const g = ctx.createRadialGradient(x, y, 0, x, y, r * 5);
     g.addColorStop(0, hexA(c1, 0.5));
     g.addColorStop(0.45, hexA(c1, 0.12));
@@ -524,6 +538,7 @@ function drawOrnaments(now) {
     ctx.arc(x, y, r * 5, 0, Math.PI * 2);
     ctx.fill();
 
+    // 出现时的扩散环
     if (age < 900) {
       const pp = age / 900;
       ctx.save();
@@ -536,6 +551,7 @@ function drawOrnaments(now) {
       ctx.restore();
     }
 
+    // 球体
     const bg = ctx.createRadialGradient(x - r * 0.35, y - r * 0.38, r * 0.08, x, y, r);
     bg.addColorStop(0, '#ffffff');
     bg.addColorStop(0.35, c1);
@@ -545,11 +561,13 @@ function drawOrnaments(now) {
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
 
+    // 高光
     ctx.fillStyle = 'rgba(255,255,255,.85)';
     ctx.beginPath();
     ctx.arc(x - r * 0.3, y - r * 0.35, r * 0.24, 0, Math.PI * 2);
     ctx.fill();
 
+    // 私密标记
     if (o.to) {
       const ex = x + r * 1.1, ey = y - r * 1.1;
       const ew = r * 0.95, eh = r * 0.65;
@@ -564,6 +582,33 @@ function drawOrnaments(now) {
       ctx.lineTo(ex, ey);
       ctx.lineTo(ex + ew / 2, ey - eh / 2);
       ctx.stroke();
+    }
+
+    // 💬 新增：在灯珠旁边显示心愿文字和名字
+    if (age > 400) {
+      const textAlpha = Math.min(1, (age - 400) / 500);
+      ctx.save();
+      ctx.globalAlpha = textAlpha;
+      ctx.shadowColor = 'rgba(0,0,0,0.9)';
+      ctx.shadowBlur = 6;
+      
+      // 判断文字在球的左侧还是右侧（避免写在一起）
+      const isLeft = o.s < 0;
+      ctx.textAlign = isLeft ? 'right' : 'left';
+      const tx = x + (isLeft ? -r * 2.2 : r * 2.2);
+      
+      // 心愿内容（超过10个字自动截断，避免挡住其他球）
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      ctx.font = '12px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+      const displayText = o.text.length > 10 ? o.text.slice(0, 10) + '...' : o.text;
+      ctx.fillText(displayText, tx, y - 4);
+      
+      // 名字
+      ctx.fillStyle = 'rgba(255, 209, 102, 0.8)'; // 暖金色
+      ctx.font = '10px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillText('— ' + o.name, tx, y + 10);
+      
+      ctx.restore();
     }
   }
 }
@@ -741,7 +786,12 @@ function loop(now) {
       Math.random() * 360
     );
   }
-
+  // 🎇 优化场景：四周暗角 (Vignette)，让视觉聚焦在树上
+  const vignette = ctx.createRadialGradient(W/2, H*0.6, H*0.3, W/2, H*0.6, H*0.9);
+  vignette.addColorStop(0, 'rgba(0,0,0,0)');
+  vignette.addColorStop(1, 'rgba(0,0,0,0.5)');
+  ctx.fillStyle = vignette;
+  ctx.fillRect(0, 0, W, H);
   requestAnimationFrame(loop);
 }
 
@@ -1147,7 +1197,16 @@ wishToInput.addEventListener('keydown', e => {
   if (e.key === 'Enter') document.getElementById('wishOk').click();
 });
 
+// 修复：心愿弹窗的“再看看”按钮
+document.getElementById('wishCancel').addEventListener('click', () => {
+  pendingPos = null;
+  wishModal.classList.add('hide');
+});
+
 /* ===== 关闭心愿弹窗 ===== */
+document.getElementById('blessClose').addEventListener('click', () => {
+  blessModal.classList.add('hide');
+});
 document.getElementById('blessClose').addEventListener('click', () => {
   blessModal.classList.add('hide');
 });
@@ -1197,4 +1256,4 @@ requestAnimationFrame(loop);
 })();
 </script>
 </body>
-</html>
+</html>f
